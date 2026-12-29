@@ -1,0 +1,408 @@
+namespace bosu
+
+// Bosu — rehabilitación local, sin red ni telemetría.
+// Corte 2: pantalla "Hoy" con UI nativa de Blood (pkg/ui).
+
+struct Reference {
+    uri: str
+}
+
+struct Exercise {
+    name: str
+    repetitions: str
+    references: Vec<Reference>
+}
+
+struct Category {
+    title: str
+    exercises: Vec<Exercise>
+}
+
+struct Routine {
+    id: str
+    name: str
+    weekly_goal: u64
+    categories: Vec<Category>
+}
+
+struct BosuState {
+    routines: Vec<Routine>
+}
+
+@derive(Eq, Show, Copy)
+enum Msg {
+    Toggle(u64)
+    Rest
+    Menu
+    Nav(u64)
+    Back
+    Close
+}
+
+struct Section {
+    title: str
+    count: u64
+}
+
+struct AppData {
+    routine_name: str
+    exercises: Vec<Exercise>
+    sections: Vec<Section>
+    done: Vec<bool>
+    menu_open: bool
+    resting: bool
+    page: u64
+}
+
+fn initial_state() -> BosuState {
+    BosuState {
+        routines: [
+            Routine {
+                id: "default_routine_1"
+                name: "Sesión Kine · Pared, suelo, TRX y barra"
+                weekly_goal: 3
+                categories: [
+                    Category {
+                        title: "Calentamiento"
+                        exercises: [
+                            Exercise {
+                                name: "Bici o elíptica"
+                                repetitions: "15 minutos"
+                                references: Vec.new<Reference>()
+                            }
+                        ]
+                    },
+                    Category {
+                        title: "Pared · opcional si te sientes fuerte: mantener 5 s"
+                        exercises: [
+                            Exercise {
+                                name: "Limpiar hacia adelante y arriba en V"
+                                repetitions: "50 repeticiones"
+                                references: Vec.new<Reference>()
+                            },
+                            Exercise {
+                                name: "Limpiar en círculos hacia adentro"
+                                repetitions: "50 repeticiones"
+                                references: Vec.new<Reference>()
+                            },
+                            Exercise {
+                                name: "Limpiar en círculos hacia afuera"
+                                repetitions: "50 repeticiones"
+                                references: Vec.new<Reference>()
+                            },
+                            Exercise {
+                                name: "Limpiar hacia izquierda y derecha con un brazo, alternando"
+                                repetitions: "100 totales · 50 por lado"
+                                references: Vec.new<Reference>()
+                            }
+                        ]
+                    },
+                    Category {
+                        title: "Suelo · opcional: mantener 5 s cada repetición, excepto saludo al sol"
+                        exercises: [
+                            Exercise {
+                                name: "Levantar escápulas mirando al piso"
+                                repetitions: "50 repeticiones"
+                                references: Vec.new<Reference>()
+                            },
+                            Exercise {
+                                name: "Levantar brazos hacia atrás mirando al piso"
+                                repetitions: "50 repeticiones"
+                                references: Vec.new<Reference>()
+                            },
+                            Exercise {
+                                name: "Superman de calentamiento de escalada, boca abajo: manos hacia adelante y atrás"
+                                repetitions: "50 repeticiones"
+                                references: Vec.new<Reference>()
+                            },
+                            Exercise {
+                                name: "Saludo al sol"
+                                repetitions: "50 repeticiones"
+                                references: Vec.new<Reference>()
+                            }
+                        ]
+                    },
+                    Category {
+                        title: "TRX"
+                        exercises: [
+                            Exercise {
+                                name: "Brazos horizontales"
+                                repetitions: "50 repeticiones"
+                                references: Vec.new<Reference>()
+                            },
+                            Exercise {
+                                name: "Brazos con codos pegados al cuerpo"
+                                repetitions: "50 repeticiones"
+                                references: Vec.new<Reference>()
+                            },
+                            Exercise {
+                                name: "Manos mirando hacia arriba"
+                                repetitions: "50 repeticiones"
+                                references: Vec.new<Reference>()
+                            },
+                            Exercise {
+                                name: "Colgar de un brazo y llevar la mano contraria a la mano que se agarra"
+                                repetitions: "50 por lado · izquierda y derecha"
+                                references: Vec.new<Reference>()
+                            },
+                            Exercise {
+                                name: "De espaldas al TRX: ir de puntas con ambos brazos hacia arriba y bajar"
+                                repetitions: "50 repeticiones"
+                                references: Vec.new<Reference>()
+                            }
+                        ]
+                    },
+                    Category {
+                        title: "Barra · con apoyo de pies, sin colgar"
+                        exercises: [
+                            Exercise {
+                                name: "Juntar escápulas en tres posiciones de dominada, apoyado en un piso"
+                                repetitions: "50 en cada posición"
+                                references: Vec.new<Reference>()
+                            },
+                            Exercise {
+                                name: "Comienzo de dominada: coordinar escápulas con ayuda de pies, en tres agarres"
+                                repetitions: "50 en cada agarre · sin colgar"
+                                references: Vec.new<Reference>()
+                            }
+                        ]
+                    },
+                    Category {
+                        title: "Estiramientos · siempre al final"
+                        exercises: [
+                            Exercise {
+                                name: "Oreja al hombro, mirar ese hombro y tirar con el brazo de ese lado"
+                                repetitions: "20 alternando izquierda y derecha · 10 s cada vez"
+                                references: Vec.new<Reference>()
+                            },
+                            Exercise {
+                                name: "Oreja al hombro, mirar el hombro contrario y tirar con el brazo del lado que miras"
+                                repetitions: "20 alternando izquierda y derecha · 10 s cada vez"
+                                references: Vec.new<Reference>()
+                            },
+                            Exercise {
+                                name: "Brazo en barra vertical: mover pecho y mirada al lado contrario, arriba, al medio y abajo"
+                                repetitions: "10 s en cada posición"
+                                references: Vec.new<Reference>()
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]
+    }
+}
+
+fn reference_count(state: BosuState) -> u64 {
+    let count: u64 = 0
+    for routine in state.routines {
+        for category in routine.categories {
+            for exercise in category.exercises {
+                count += exercise.references.len()
+            }
+        }
+    }
+    count
+}
+
+// Aplana la rutina de hoy en una lista de ejercicios para la UI.
+fn flatten(state: BosuState) -> AppData {
+    let exercises: Vec<Exercise> = Vec.new<Exercise>()
+    let sections: Vec<Section> = Vec.new<Section>()
+    for routine in state.routines {
+        for category in routine.categories {
+            Vec.push(mut sections, Section { title: category.title.clone(), count: category.exercises.len() })
+            for exercise in category.exercises {
+                Vec.push(mut exercises, exercise.clone())
+            }
+        }
+    }
+    let done: Vec<bool> = Vec.new<bool>()
+    for i in 0..exercises.len() {
+        Vec.push(mut done, false)
+    }
+    let routine_name: str = ""
+    if state.routines.len() > 0 {
+        routine_name = state.routines[0].name.clone()
+    }
+    AppData {
+        routine_name: routine_name
+        exercises: exercises
+        sections: sections
+        done: done
+        menu_open: false
+        resting: false
+        page: 0
+    }
+}
+
+fn done_count(s: AppData) -> u64 {
+    let n: u64 = 0
+    for d in s.done {
+        if d {
+            n += 1
+        }
+    }
+    n
+}
+
+fn screen_draw(s: AppData, mut v: ui.View<Msg>) {
+    let t = ui.Theme.dark()
+    let title_font = ui.Font { size_pt: 24.0, face: ui.FACE_SEMIBOLD }
+    let body_font = ui.Font { size_pt: 16.0 }
+    let small_font = ui.Font { size_pt: 13.5 }
+    let root_st = v.style(ui.Style { bg: .Some(t.bg), pad: ui.Insets.all(24.0) })
+    let title_st = v.style(ui.Style { font: title_font, color: .Some(t.text) })
+    let body_st = v.style(ui.Style { font: body_font, color: .Some(t.text) })
+    let sub_st = v.style(ui.Style { font: small_font, color: .Some(t.muted) })
+    v.col("screen", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, gap: 18.0, style: root_st }, |mut v| {
+        v.row("screen_header", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Hug, gap: 12.0, align: ui.Align.Center }, |mut v| {
+            v.button("back", "Volver", .Back)
+            if s.page == 1 { v.text("screen_title", "Referencias", title_st) }
+            if s.page == 2 { v.text("screen_title", "Preferencias", title_st) }
+            if s.page == 3 { v.text("screen_title", "Acerca de Bosu", title_st) }
+        })
+        if s.page == 1 {
+            v.text("refs_intro", "Referencias por ejercicio", body_st)
+            v.text("refs_body", "Aquí podrás vincular fotos, GIFs y videos locales a cada ejercicio.", sub_st)
+            v.text("refs_empty", "Todavía no hay referencias guardadas.", sub_st)
+        }
+        if s.page == 2 {
+            v.text("prefs_intro", "Preferencias", body_st)
+            v.text("prefs_body", "La configuración local de Bosu aparecerá aquí.", sub_st)
+        }
+        if s.page == 3 {
+            v.text("about_name", "Bosu", body_st)
+            v.text("about_body", "Diario local de rehabilitación, a tu ritmo.", sub_st)
+            v.text("about_local", "Tus datos permanecen en este equipo.", sub_st)
+        }
+    })
+}
+
+fn hoy_draw(s: AppData, mut v: ui.View<Msg>) {
+    let t = ui.Theme.dark()
+    let title_font = ui.Font { size_pt: 26.0, face: ui.FACE_SEMIBOLD }
+    let body_font = ui.Font { size_pt: 16.5 }
+    let small_font = ui.Font { size_pt: 13.5 }
+    let accent = ui.Color.srgb(129, 199, 132, 1.0)
+    let rest_c = ui.Color.srgb(255, 213, 128, 1.0)
+
+    let title_st = v.style(ui.Style { font: title_font, color: .Some(t.text) })
+    let body_st = v.style(ui.Style { font: body_font, color: .Some(t.text) })
+    let sub_st = v.style(ui.Style { font: small_font, color: .Some(t.muted) })
+    let sec_st = v.style(ui.Style { font: ui.Font { size_pt: 13.5, face: ui.FACE_SEMIBOLD }, color: .Some(t.muted) })
+    let root_st = v.style(ui.Style { bg: .Some(t.bg), pad: ui.Insets.all(24.0) })
+    let menu_st = v.style(ui.Style { bg: .Some(t.surface), radius: 12.0 })
+
+    if s.page != 0 {
+        screen_draw(s, mut v)
+        return
+    }
+
+    v.col("root", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, gap: 16.0, style: root_st }, |mut v| {
+        // Encabezado Hoy + menú ⋮
+        v.row("header", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Hug, gap: 8.0, justify: ui.Justify.SpaceBetween }, |mut v| {
+            v.text("title", "Hoy", title_st)
+            v.button("menu", "⋮", .Menu)
+        })
+
+        if s.menu_open {
+            v.col("menu", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Hug, gap: 4.0, style: menu_st }, |mut v| {
+                v.button("nav_refs", "Referencias", .Nav(0))
+                v.button("nav_prefs", "Preferencias", .Nav(1))
+                v.button("nav_about", "Acerca de Bosu", .Nav(2))
+            })
+        }
+
+        // Nombre de la rutina y resumen de progreso
+        v.text("routine", s.routine_name, sub_st)
+        v.text("progress", "${done_count(s)} de ${s.exercises.len()} ejercicios", sub_st)
+
+        if s.exercises.len() == 0 {
+            // Estado vacío
+            v.text("empty", "Sin ejercicios para hoy", body_st)
+        }
+
+        v.scroll("exercise_scroll", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Fill, gap: 8.0 }, |mut v| {
+            let base: u64 = 0
+            for sec in s.sections {
+                v.text("sec-${base}", sec.title, sec_st)
+                for i in base..(base + sec.count) {
+                    let ex = s.exercises[i]
+                    let done = s.done[i]
+                    let mark = if done { "✓" } else { "○" }
+                    let mark_st = v.style(ui.Style { font: body_font, color: .Some(if done { accent } else { t.muted }) })
+                    let name_st = v.style(ui.Style { font: body_font, color: .Some(if done { t.muted } else { t.text }) })
+                    v.row("row-${i}", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Hug, gap: 10.0, align: ui.Align.Center }, |mut v| {
+                        v.button_styled("mark-${i}", mark, mark_st, .Toggle(i))
+                        v.col("info-${i}", ui.Box { w: ui.Sizing.Fill, h: ui.Sizing.Hug, gap: 2.0 }, |mut v| {
+                            v.text("name-${i}", ex.name, name_st)
+                            v.text("reps-${i}", ex.repetitions, sub_st)
+                        })
+                    })
+                }
+                base = base + sec.count
+            }
+        })
+
+        // Descansar + estado
+        if s.resting {
+            v.text("rest_note", "Descansando…", v.style(ui.Style { font: small_font, color: .Some(rest_c) }))
+        }
+        v.button("rest", if s.resting { "Continuar" } else { "Descansar" }, .Rest)
+        v.key(.Escape, ui.Mods {}, .Close)
+    })
+}
+
+fn handle(mut s: AppData, msg: Msg, mut cmds: ui.Cmds<Msg>) {
+    match msg {
+        .Toggle(i) => {
+            if i < s.done.len() {
+                s.done[i] = s.done[i] == false
+            }
+        }
+        .Rest => {
+            s.resting = s.resting == false
+            s.menu_open = false
+        }
+        .Menu => {
+            s.menu_open = s.menu_open == false
+        }
+        .Nav(_) => {
+            s.menu_open = false
+        }
+        .Back => {
+            s.page = 0
+            s.menu_open = false
+        }
+        .Close => {
+            s.menu_open = false
+        }
+    }
+}
+
+pub fn main() -> u8 {
+    let state = initial_state()
+    let data = flatten(state)
+    provide { ui.WindowHost } {
+        ui.app.run("Bosu", 420.0, 640.0, data, |s, mut v| hoy_draw(s, mut v), |mut s, move msg, cmds| handle(mut s, msg, mut cmds))
+    }
+}
+
+test "initial state has the Bosu routine" {
+    let state = initial_state()
+    assert state.routines.len() == 1
+    assert state.routines[0].name == "Sesión Kine · Pared, suelo, TRX y barra"
+}
+
+test "initial state has no references" {
+    assert reference_count(initial_state()) == 0
+}
+
+test "flatten yields three exercises" {
+    let data = flatten(initial_state())
+    assert data.exercises.len() == 19
+    assert data.done.len() == 19
+    assert data.routine_name == "Sesión Kine · Pared, suelo, TRX y barra"
+    assert done_count(data) == 0
+}
